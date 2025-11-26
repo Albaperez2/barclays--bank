@@ -1,0 +1,736 @@
+<!doctype html>
+<html lang="fr">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Barclays Banque - Démo Réactive</title>
+  <!-- Inclure Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Configuration des polices et des classes personnalisées pour Tailwind -->
+  <style>
+        body {
+            box-sizing: border-box;
+            min-height: 100vh;
+        }
+        .font-sans {
+            font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+        }
+        .font-mono {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+        }
+        /* Style de base pour les transitions */
+        .animate-in {
+            animation-name: fadeIn;
+            animation-duration: 0.3s;
+            animation-fill-mode: both;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        .slide-in-from-top-4 {
+            animation-name: slideInTop;
+        }
+        @keyframes slideInTop {
+            from { transform: translateY(-1rem); }
+            to { transform: translateY(0); }
+        }
+        .slide-in-from-bottom-4 {
+            animation-name: slideInBottom;
+        }
+        @keyframes slideInBottom {
+            from { transform: translateY(1rem); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .spinner {
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-top-color: #2563eb; /* Couleur bleue pour le spinner */
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .chat-bubble {
+            max-width: 80%;
+            word-wrap: break-word;
+        }
+        .chat-button {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background-color: #00aaff;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            z-index: 1000;
+        }
+        .chat-window {
+            position: fixed;
+            bottom: 90px;
+            right: 20px;
+            width: 350px;
+            height: 500px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+            display: none;
+            flex-direction: column;
+            z-index: 1000;
+        }
+        .chat-window.open {
+            display: flex;
+        }
+
+        /* Rendre les pages full-height */
+        #loginPage, #clientDashboard, #transferPage, #managerDashboard {
+            min-height: calc(100vh - 1px); /* Assurer la pleine hauteur */
+        }
+    </style>
+  <!-- NOTE: Les balises script ci-dessous sont conservées de l'original mais ne sont pas utilisées dans cette démo auto-contenue -->
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+  <script src="/_sdk/element_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="font-sans bg-gray-100 text-gray-900 min-h-full">
+  <!-- Page de connexion -->
+  <div id="loginPage" class="w-full min-h-full flex items-center justify-center p-4">
+   <div class="bg-white rounded-lg shadow-2xl p-8 w-full max-w-md animate-in slide-in-from-top-4">
+    <div class="text-center mb-8">
+     <h1 class="text-4xl font-extrabold text-blue-900 mb-2">Barclays</h1>
+     <p class="text-gray-600">Espace Client Sécurisé</p>
+    </div>
+    <!-- Sélection du type de connexion -->
+    <div class="mb-6">
+     <div class="flex gap-4 mb-4">
+      <button id="clientLoginBtn" class="flex-1 py-3 px-4 bg-blue-600 text-white rounded-lg font-semibold shadow-md transition hover:bg-blue-700">Client</button>
+      <button id="managerLoginBtn" class="flex-1 py-3 px-4 bg-gray-200 text-gray-700 rounded-lg font-semibold shadow-md transition hover:bg-gray-300">Gestionnaire</button>
+     </div>
+    </div>
+    <form id="loginForm">
+     <div class="mb-4">
+      <label for="userId" class="block text-sm font-medium text-gray-700 mb-2">Identifiant</label>
+      <input type="text" id="userId" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" required>
+     </div>
+     <div class="mb-6">
+      <label for="userPassword" class="block text-sm font-medium text-gray-700 mb-2">Mot de passe</label>
+      <input type="password" id="userPassword" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" required>
+     </div>
+     <button type="submit" class="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition shadow-lg">Se connecter</button>
+    </form>
+    <div id="loginError" class="mt-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded-lg hidden text-sm font-medium"></div>
+   </div>
+  </div>
+  <!-- Tableau de bord client -->
+  <div id="clientDashboard" class="hidden w-full min-h-full">
+   <header class="bg-blue-900 text-white p-4 shadow-xl">
+    <div class="max-w-7xl mx-auto flex justify-between items-center">
+     <h1 class="text-3xl font-bold">Barclays</h1>
+     <div class="flex items-center gap-4">
+      <button id="notificationBtn" class="relative bg-blue-700 hover:bg-blue-600 p-3 rounded-full transition shadow-inner">
+       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+        <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+       </svg>
+       <span id="notificationBadge" class="absolute top-0 right-0 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold">1</span>
+      </button>
+      <button id="logoutBtn" class="bg-blue-700 hover:bg-blue-600 px-4 py-2 rounded-lg transition font-semibold">Déconnexion</button>
+     </div>
+    </div>
+   </header>
+   <main class="max-w-7xl mx-auto p-4 md:p-6">
+    <div class="bg-white rounded-xl shadow-2xl p-6 mb-6 animate-in slide-in-from-bottom-4">
+     <h2 class="text-2xl font-bold text-gray-800 mb-4">Bienvenue, <span id="userName">Lacombe Jacques André Marie</span></h2>
+     <div class="bg-gradient-to-r from-blue-700 to-blue-900 rounded-xl p-6 text-white shadow-xl">
+      <div class="flex justify-between items-start mb-2">
+       <p class="text-sm opacity-90">Solde disponible</p>
+       <button id="toggleBalanceBtn" class="bg-blue-800 hover:bg-blue-700 p-2 rounded-full transition shadow-inner">
+        <svg id="eyeIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+         <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+         <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+       </button>
+      </div>
+      <p id="balanceAmount" class="text-5xl font-extrabold mb-4 tracking-tight">804 038 €</p>
+      <p class="text-sm opacity-75">Compte Principal</p>
+     </div>
+    </div>
+    <div class="grid md:grid-cols-2 gap-6 mb-6">
+     <div class="bg-white rounded-xl shadow-xl p-6 animate-in slide-in-from-bottom-4 delay-200">
+      <h3 class="text-xl font-bold text-gray-800 mb-4">Actions rapides</h3>
+      <button id="transferBtn" class="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold shadow-md transition hover:bg-blue-700 mb-3">Effectuer un virement</button>
+      <button class="w-full bg-gray-200 text-gray-700 py-3 rounded-lg font-semibold hover:bg-gray-300 transition mb-3 shadow">Télécharger RIB</button>
+      <button id="loanBtn" class="w-full bg-green-600 text-white py-3 rounded-lg font-semibold hover:bg-green-700 transition mb-3 shadow">Prêt &amp; Financement</button>
+      <button id="cardBtn" class="w-full bg-purple-600 text-white py-3 rounded-lg font-semibold hover:bg-purple-700 transition shadow">Ma carte bancaire</button>
+     </div>
+     <div class="bg-white rounded-xl shadow-xl p-6 animate-in slide-in-from-bottom-4 delay-300">
+      <h3 class="text-xl font-bold text-gray-800 mb-4">Historique récent</h3>
+      <div class="space-y-3" id="clientHistory">
+       <div class="flex justify-between items-center p-3 bg-green-50 rounded-lg">
+        <div>
+         <!-- MODIFICATION PRÉCÉDENTE : Remplacement du libellé -->
+         <p class="font-semibold text-gray-800">investissement projet coin base</p>
+         <p class="text-sm text-gray-600">21/11/2025</p>
+        </div>
+        <p class="text-green-600 font-bold">+804 038 €</p>
+       </div>
+       <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+        <div>
+         <p class="font-semibold text-gray-800">Frais de gestion mensuels</p>
+         <p class="text-sm text-gray-600">01/11/2025</p>
+        </div>
+        <!-- MODIFICATION PRÉCÉDENTE : Ajout de la classe 'text-red-600' pour mettre le montant en rouge -->
+        <p class="text-red-600 font-bold">-25.00 €</p>
+       </div>
+      </div>
+     </div>
+    </div>
+    <div class="bg-blue-50 border border-blue-200 rounded-xl p-6 animate-in slide-in-from-bottom-4 delay-400">
+     <h3 class="text-lg font-bold text-blue-900 mb-3">Information importante</h3>
+     <p class="text-gray-700 leading-relaxed">Le bénéfice de 804 038 € a été réalisé grâce à des investissements effectués sur les marchés. Vos fonds ont été temporairement centralisés auprès de la banque Barclays avant d'être transférés sur vos comptes bancaires respectifs, en tant que bénéficiaire légitime de ces avoirs.</p>
+    </div>
+   </main>
+  </div>
+  <!-- Page de virement -->
+  <div id="transferPage" class="hidden w-full min-h-full p-4 md:py-12">
+   <div class="max-w-2xl mx-auto animate-in slide-in-from-top-4">
+    <button id="backBtn" class="mb-4 text-blue-600 hover:text-blue-800 font-semibold flex items-center">
+     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mr-1">
+      <polyline points="15 18 9 12 15 6"></polyline>
+     </svg>
+     Retour au tableau de bord
+    </button>
+    <div class="bg-white rounded-xl shadow-2xl p-6">
+     <h2 class="text-2xl font-bold text-gray-800 mb-6">Effectuer un virement SWIFT</h2>
+     <form id="transferForm">
+      <div class="mb-4">
+       <label for="transferIban" class="block text-sm font-medium text-gray-700 mb-2">Entrez l'IBAN / Numéro de Compte</label>
+       <input type="text" id="transferIban" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" required>
+      </div>
+      <div class="mb-4">
+       <label for="transferBic" class="block text-sm font-medium text-gray-700 mb-2">Code Banque (BIC / SWIFT)</label>
+       <input type="text" id="transferBic" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" required>
+      </div>
+      <div class="mb-4">
+       <label for="transferAmount" class="block text-sm font-medium text-gray-700 mb-2">Montant à envoyer (€)</label>
+       <input type="text" id="transferAmount" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" required pattern="[0-9.,]+" title="Veuillez entrer un montant valide (chiffres et décimales)">
+      </div>
+      <div class="mb-4">
+       <label for="transferBank" class="block text-sm font-medium text-gray-700 mb-2">Nom de la banque</label>
+       <input type="text" id="transferBank" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" required>
+      </div>
+      <div class="mb-4">
+       <label for="transferType" class="block text-sm font-medium text-gray-700 mb-2">Type de virement:</label>
+       <select id="transferType" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+        <option>Virement SWIFT International</option>
+        <option>Virement SEPA</option>
+       </select>
+      </div>
+      <div class="mb-4">
+       <label for="transferBeneficiary" class="block text-sm font-medium text-gray-700 mb-2">Nom du bénéficiaire</label>
+       <input type="text" id="transferBeneficiary" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" required>
+      </div>
+      <div class="mb-6">
+       <label for="transferReason" class="block text-sm font-medium text-gray-700 mb-2">Motif du virement (Optionnel)</label>
+       <textarea id="transferReason" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" rows="3"></textarea>
+      </div>
+      <button type="submit" id="submitTransferBtn" class="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition shadow-lg">
+       Valider le virement
+      </button>
+     </form>
+    </div>
+   </div>
+  </div>
+  <!-- Écran de chargement -->
+  <div id="loadingScreen" class="hidden fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50">
+   <div class="bg-white rounded-xl p-8 text-center shadow-2xl animate-in">
+    <div class="spinner mx-auto mb-4"></div>
+    <p class="text-gray-700 font-semibold text-lg">Traitement en cours...</p>
+    <p class="text-gray-500 text-sm mt-1">Veuillez patienter pendant la vérification du réseau SWIFT.</p>
+   </div>
+  </div>
+  <!-- Modal d'erreur de transaction -->
+  <div id="errorModal" class="hidden fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50 p-4">
+   <div class="bg-white rounded-xl p-6 max-w-md w-full animate-in slide-in-from-bottom-4 shadow-2xl border-t-8 border-red-600">
+    <h3 class="text-2xl font-bold text-red-600 mb-4">Échec de transaction</h3>
+    <!-- Message d'erreur mis à jour (frais à 1%) -->
+    <p id="errorMessageText" class="text-gray-700 mb-6 border-b pb-4">
+        Nous vous informons que la transaction a été interrompue en raison de l'application de frais de virement SWIFT, s'élevant à 1% du montant total. Ces frais sont nécessaires pour couvrir les coûts associés au traitement international des fonds. Afin de finaliser la transaction, nous vous prions de bien vouloir régler ces frais. Votre coopération est essentielle pour permettre l'aboutissement de cette opération.
+    </p>
+    <div class="space-y-2 mb-6 text-sm bg-red-50 p-4 rounded-lg border border-red-200">
+     <p><strong>Nom du bénéficiaire:</strong> <span id="errorBeneficiary" class="font-semibold"></span></p>
+     <p><strong>Banque de réception:</strong> <span id="errorBank" class="font-semibold"></span></p>
+     <p><strong>Montant du transfert:</strong> <span id="errorAmount" class="font-semibold text-red-600"></span></p>
+    </div>
+    <p class="text-sm text-gray-600 mb-6">Veuillez contacter votre gestionnaire pour plus d'informations ou pour procéder au règlement des frais afin de libérer les fonds.</p>
+    <button id="closeErrorBtn" class="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition shadow"> Fermer </button>
+   </div>
+  </div>
+  <!-- Tableau de bord gestionnaire -->
+  <div id="managerDashboard" class="hidden w-full min-h-full">
+   <header class="bg-green-800 text-white p-4 shadow-xl">
+    <div class="max-w-7xl mx-auto flex justify-between items-center">
+     <h1 class="text-3xl font-bold">Barclays - Espace Gestionnaire</h1>
+     <button id="managerLogoutBtn" class="bg-green-700 hover:bg-green-600 px-4 py-2 rounded-lg transition font-semibold">Déconnexion</button>
+    </div>
+   </header>
+   <main class="max-w-7xl mx-auto p-4 md:p-6">
+    <div class="bg-white rounded-xl shadow-2xl p-6 animate-in slide-in-from-bottom-4">
+     <h2 class="text-2xl font-bold text-gray-800 mb-6">Communication Client</h2>
+     <div id="managerMessages" class="space-y-4 mb-6 max-h-96 overflow-y-auto p-3 border rounded-lg bg-gray-50">
+      <!-- Les messages seront chargés ici -->
+     </div>
+     <div id="managerReplySection" class="border-t pt-4 hidden">
+      <h3 class="text-lg font-semibold text-gray-800 mb-3">Répondre au client</h3>
+      <textarea id="managerReplyText" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 mb-3" rows="4" placeholder="Votre réponse..."></textarea>
+      <button id="sendManagerReply" class="bg-green-600 text-white px-6 py-2 rounded-lg font-semibold hover:bg-green-700 transition shadow">Envoyer la réponse</button>
+     </div>
+    </div>
+   </main>
+  </div>
+  <!-- Bouton chat flottant -->
+  <div id="chatButton" class="chat-button hidden">
+   <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+   </svg>
+  </div>
+  <!-- Panneau de notifications -->
+  <div id="notificationPanel" class="hidden fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50 p-4">
+   <div class="bg-white rounded-xl p-6 max-w-lg w-full animate-in slide-in-from-top-4 max-h-[80vh] overflow-y-auto shadow-2xl">
+    <div class="flex justify-between items-center mb-4 border-b pb-3 sticky top-0 bg-white">
+     <h3 class="text-xl font-bold text-gray-800">Notifications</h3>
+     <button id="closeNotificationBtn" class="text-gray-500 hover:text-gray-700 text-3xl leading-none">×</button>
+    </div>
+    <div class="space-y-4" id="notificationContent">
+     <!-- Contenu par défaut (Transaction reçue) -->
+     <div class="p-4 bg-green-50 border-l-4 border-green-500 rounded-lg">
+      <p class="font-semibold text-gray-800">Transaction reçue</p>
+      <!-- MODIFICATION DEMANDÉE ICI -->
+      <p class="text-sm text-gray-600">Investissement projet coin base - 21/11/2025</p>
+      <!-- FIN DE LA MODIFICATION -->
+      <p class="text-green-600 font-bold">+804 038 €</p>
+     </div>
+     <div class="p-4 bg-blue-50 border-l-4 border-blue-500 rounded-lg">
+      <p class="font-semibold text-gray-800">Connexion détectée</p>
+      <p class="text-sm text-gray-600">Aujourd'hui à 10:30</p>
+     </div>
+    </div>
+   </div>
+  </div>
+  <!-- Fenêtre de chat -->
+  <div id="chatWindow" class="chat-window animate-in slide-in-from-bottom-4">
+   <div class="bg-blue-600 text-white p-4 rounded-t-lg flex justify-between items-center shadow-md">
+    <h3 class="font-bold">Contacter votre gestionnaire</h3>
+    <button id="closeChatBtn" class="text-white text-2xl leading-none opacity-80 hover:opacity-100">×</button>
+   </div>
+   <div id="chatMessages" class="flex-1 p-4 overflow-y-auto bg-gray-50 flex flex-col">
+    <!-- Les messages seront injectés ici -->
+   </div>
+   <div class="p-4 bg-white border-t rounded-b-lg">
+    <form id="chatForm" class="flex gap-2">
+     <input type="text" id="chatInput" class="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-sm" placeholder="Votre message..." required>
+     <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition font-semibold">Envoyer</button>
+    </form>
+   </div>
+  </div>
+  <script>
+        // NOTE IMPORTANTE: Dans un environnement de production réel, la persistance
+        // des messages et des données se ferait via Google Firestore ou une autre
+        // base de données, en utilisant les variables globales fournies (__app_id,
+        // __firebase_config, __initial_auth_token) pour l'authentification.
+        // Pour cette démo auto-contenue, nous simulons les rôles et la persistance
+        // des données de chat via localStorage pour la jouabilité.
+
+        // Clé de stockage local pour le chat
+        const CHAT_KEY = 'barclays_chat_messages';
+
+        // État de l'application
+        let currentUserType = 'client';
+        let balanceVisible = true;
+
+        // Éléments du DOM (réutilisation des sélecteurs pour la clarté)
+        const loginPage = document.getElementById('loginPage');
+        const clientDashboard = document.getElementById('clientDashboard');
+        const managerDashboard = document.getElementById('managerDashboard');
+        const transferPage = document.getElementById('transferPage');
+        const loadingScreen = document.getElementById('loadingScreen');
+        const errorModal = document.getElementById('errorModal');
+        const chatButton = document.getElementById('chatButton');
+        const chatWindow = document.getElementById('chatWindow');
+
+        // Initialisation de la sélection du rôle
+        const clientLoginBtn = document.getElementById('clientLoginBtn');
+        const managerLoginBtn = document.getElementById('managerLoginBtn');
+        const loginError = document.getElementById('loginError');
+
+        // --- Fonctions de simulation de BDD (localStorage) ---
+        function loadMessagesFromStorage() {
+            try {
+                const stored = localStorage.getItem(CHAT_KEY);
+                return stored ? JSON.parse(stored) : [];
+            } catch (e) {
+                console.error("Erreur de chargement des messages:", e);
+                return [];
+            }
+        }
+
+        function saveMessagesToStorage(msgs) {
+            try {
+                localStorage.setItem(CHAT_KEY, JSON.stringify(msgs));
+            } catch (e) {
+                console.error("Erreur de sauvegarde des messages:", e);
+            }
+        }
+
+        function renderMessages(container, currentRole) {
+            const msgs = loadMessagesFromStorage();
+            container.innerHTML = ''; // Effacer les messages existants
+            
+            if (msgs.length === 0) {
+                container.innerHTML = `<p class="text-gray-500 text-center text-sm py-4">${currentRole === 'client' ? 'Posez vos questions à votre gestionnaire' : 'Aucun message pour le moment'}</p>`;
+                document.getElementById('managerReplySection')?.classList.add('hidden');
+                return;
+            }
+            
+            document.getElementById('managerReplySection')?.classList.remove('hidden');
+
+            msgs.forEach(msg => {
+                const isClient = msg.sender === 'client';
+                const alignment = isClient ? 'justify-end' : 'justify-start';
+                const bgColor = isClient ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-800';
+                const senderName = isClient ? 'Vous' : 'Gestionnaire';
+
+                const messageDiv = document.createElement('div');
+                messageDiv.className = `flex ${alignment} mb-3 animate-in slide-in-from-bottom-4`;
+                messageDiv.innerHTML = `
+                    <div class="chat-bubble p-3 rounded-xl ${bgColor} shadow-md">
+                        <p class="text-xs font-semibold mb-1 opacity-80">${senderName}</p>
+                        <p class="text-sm">${msg.text}</p>
+                        <span class="text-xs opacity-60 float-right mt-1">${new Date(msg.timestamp).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
+                    </div>
+                `;
+                container.appendChild(messageDiv);
+            });
+            container.scrollTop = container.scrollHeight; // Défiler vers le bas
+        }
+
+        // --- Gestion des rôles sur la page de connexion ---
+        clientLoginBtn.addEventListener('click', () => {
+            currentUserType = 'client';
+            clientLoginBtn.classList.remove('bg-gray-200', 'text-gray-700');
+            clientLoginBtn.classList.add('bg-blue-600', 'text-white');
+            managerLoginBtn.classList.remove('bg-blue-600', 'text-white');
+            managerLoginBtn.classList.add('bg-gray-200', 'text-gray-700');
+        });
+
+        managerLoginBtn.addEventListener('click', () => {
+            currentUserType = 'manager';
+            managerLoginBtn.classList.remove('bg-gray-200', 'text-gray-700');
+            managerLoginBtn.classList.add('bg-blue-600', 'text-white');
+            clientLoginBtn.classList.remove('bg-blue-600', 'text-white');
+            clientLoginBtn.classList.add('bg-gray-200', 'text-gray-700');
+        });
+
+        // --- Connexion ---
+        document.getElementById('loginForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const userId = document.getElementById('userId').value;
+            const userPassword = document.getElementById('userPassword').value;
+
+            // Identifiants de démo
+            // Identifiants client mis à jour : ID/72104699 MDP/551299
+            const CLIENT_ID = '72104699'; 
+            const CLIENT_PASS = '551299';
+            const MANAGER_ID = '1234';
+            const MANAGER_PASS = '123456';
+
+            if (currentUserType === 'client' && userId === CLIENT_ID && userPassword === CLIENT_PASS) {
+                loginPage.classList.add('hidden');
+                clientDashboard.classList.remove('hidden');
+                chatButton.classList.remove('hidden');
+                loginError.classList.add('hidden');
+                // Réinitialiser le formulaire de virement pour une nouvelle connexion
+                document.getElementById('transferForm').reset();
+            } else if (currentUserType === 'manager' && userId === MANAGER_ID && userPassword === MANAGER_PASS) {
+                loginPage.classList.add('hidden');
+                managerDashboard.classList.remove('hidden');
+                chatButton.classList.add('hidden');
+                loginError.classList.add('hidden');
+                loadManagerMessages();
+            } else {
+                loginError.textContent = 'Identifiant ou mot de passe incorrect.';
+                loginError.classList.remove('hidden');
+            }
+        });
+
+        // --- Déconnexion ---
+        function logout() {
+            clientDashboard.classList.add('hidden');
+            managerDashboard.classList.add('hidden');
+            transferPage.classList.add('hidden');
+            chatButton.classList.add('hidden');
+            chatWindow.classList.remove('open');
+            loginPage.classList.remove('hidden');
+            document.getElementById('userId').value = '';
+            document.getElementById('userPassword').value = '';
+            loginError.classList.add('hidden');
+        }
+
+        document.getElementById('logoutBtn').addEventListener('click', logout);
+        document.getElementById('managerLogoutBtn').addEventListener('click', logout);
+
+        // --- Dashboard Client ---
+        
+        // Visibilité du solde
+        document.getElementById('toggleBalanceBtn').addEventListener('click', () => {
+            const balanceAmount = document.getElementById('balanceAmount');
+            const eyeIcon = document.getElementById('eyeIcon');
+
+            balanceVisible = !balanceVisible;
+
+            if (balanceVisible) {
+                balanceAmount.textContent = '804 038 €';
+                // Icône œil ouvert
+                eyeIcon.innerHTML = `<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path> <circle cx="12" cy="12" r="3"></circle>`;
+            } else {
+                balanceAmount.textContent = '•••••••• €';
+                // Icône œil barré
+                eyeIcon.innerHTML = `<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.96 9.96 0 0 1 12 4c7 0 11 8 11 8a18.45 18.45 0 0 1-2.94 3.19M12 11.08V11a2 2 0 0 1 2-2M2 2l20 20"></path>`;
+            }
+        });
+
+        // Navigation vers la page de virement
+        document.getElementById('transferBtn').addEventListener('click', () => {
+            clientDashboard.classList.add('hidden');
+            transferPage.classList.remove('hidden');
+        });
+
+        // Retour au tableau de bord
+        document.getElementById('backBtn').addEventListener('click', () => {
+            transferPage.classList.add('hidden');
+            clientDashboard.classList.remove('hidden');
+        });
+
+        // Soumission du virement
+        document.getElementById('transferForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            const amountInput = document.getElementById('transferAmount').value.replace(',', '.');
+            const amount = parseFloat(amountInput).toLocaleString('fr-FR', { minimumFractionDigits: 2 });
+            const beneficiary = document.getElementById('transferBeneficiary').value;
+            const bank = document.getElementById('transferBank').value;
+            // Note: Les champs IBAN et BIC sont récupérés mais non affichés dans le modal d'erreur pour rester simple
+            // const iban = document.getElementById('transferIban').value;
+            // const bic = document.getElementById('transferBic').value;
+
+            // Afficher l'écran de chargement
+            loadingScreen.classList.remove('hidden');
+
+            // Simuler un délai de 5 secondes pour la démo
+            setTimeout(() => {
+                loadingScreen.classList.add('hidden');
+                
+                // Afficher la modal d'erreur avec les données du formulaire
+                document.getElementById('errorBeneficiary').textContent = beneficiary;
+                document.getElementById('errorBank').textContent = bank;
+                document.getElementById('errorAmount').textContent = amount + ' €'; // Utiliser le montant formaté
+                
+                errorModal.classList.remove('hidden');
+            }, 5000); // 5 secondes
+        });
+
+        // Fermer la modal d'erreur et ajouter à l'historique
+        document.getElementById('closeErrorBtn').addEventListener('click', () => {
+            errorModal.classList.add('hidden');
+            transferPage.classList.add('hidden');
+            clientDashboard.classList.remove('hidden');
+            
+            // Ajouter la transaction échouée à l'historique
+            const historyContainer = document.getElementById('clientHistory');
+            const failedTransactionDiv = document.createElement('div');
+            failedTransactionDiv.className = 'flex justify-between items-center p-3 bg-red-50 rounded-lg border border-red-200 animate-in slide-in-from-bottom-4';
+            
+            const beneficiary = document.getElementById('errorBeneficiary').textContent;
+            const amount = document.getElementById('errorAmount').textContent;
+            const currentDate = new Date().toLocaleDateString('fr-FR');
+            
+            failedTransactionDiv.innerHTML = `
+                <div>
+                    <p class="font-semibold text-gray-800">Virement échoué - ${beneficiary}</p>
+                    <p class="text-sm text-gray-600">${currentDate} - ${amount}</p>
+                </div>
+                <p class="text-red-600 font-bold">Échec</p>
+            `;
+            
+            // Insérer en haut de l'historique
+            historyContainer.insertBefore(failedTransactionDiv, historyContainer.firstChild);
+        });
+
+        // --- Notifications et Modals (Prêt & Carte) ---
+
+        // Gestion de l'ouverture/fermeture des notifications
+        document.getElementById('notificationBtn').addEventListener('click', () => {
+            document.getElementById('notificationPanel').classList.remove('hidden');
+            // Réinitialiser le badge après ouverture
+            document.getElementById('notificationBadge').classList.add('hidden');
+        });
+
+        document.getElementById('closeNotificationBtn').addEventListener('click', () => {
+            document.getElementById('notificationPanel').classList.add('hidden');
+        });
+        
+        // Bouton Prêt - Afficher les services de prêts Barclays dans le panneau de notifications
+        document.getElementById('loanBtn').addEventListener('click', () => {
+            const notificationContent = document.getElementById('notificationContent');
+            notificationContent.innerHTML = `
+                <div class="p-4 bg-gradient-to-r from-green-50 to-blue-50 border-l-4 border-green-500 rounded-xl shadow-lg">
+                    <h3 class="font-bold text-gray-900 text-xl mb-4">Services de Prêts Barclays</h3>
+                    
+                    <div class="space-y-4">
+                        <div class="bg-white p-4 rounded-lg shadow-md border border-gray-200 hover:shadow-lg transition">
+                            <div class="flex items-start justify-between mb-2">
+                                <p class="font-bold text-gray-900">Prêt Personnel Barclays</p>
+                                <span class="bg-green-100 text-green-800 text-xs px-2 py-1 rounded-full font-semibold">Populaire</span>
+                            </div>
+                            <p class="text-sm text-gray-700 mb-2">Financez vos projets personnels sans justificatif d'utilisation</p>
+                            <div class="flex justify-between items-center text-sm">
+                                <span class="text-green-600 font-bold">TAEG à partir de 2.9%</span>
+                                <span class="text-gray-600">De 1 000€ à 75 000€</span>
+                            </div>
+                            <p class="text-xs text-gray-500 mt-2">Durée: 12 à 84 mois • Réponse en 48h</p>
+                        </div>
+
+                        <div class="bg-white p-4 rounded-lg shadow-md border border-gray-200 hover:shadow-lg transition">
+                            <div class="flex items-start justify-between mb-2">
+                                <p class="font-bold text-gray-900">Prêt Immobilier Barclays</p>
+                                <span class="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded-full font-semibold">Meilleur taux</span>
+                            </div>
+                            <p class="text-sm text-gray-700 mb-2">Achat, construction ou travaux de votre résidence</p>
+                            <div class="flex justify-between items-center text-sm">
+                                <span class="text-green-600 font-bold">TAEG à partir de 1.5%</span>
+                                <span class="text-gray-600">Jusqu'à 500 000€</span>
+                            </div>
+                            <p class="text-xs text-gray-500 mt-2">Durée: 5 à 25 ans • Assurance incluse</p>
+                        </div>
+                    </div>
+
+                    <div class="mt-6 p-3 bg-blue-100 rounded-lg border border-blue-200">
+                        <p class="text-sm text-blue-900 font-bold mb-1">📞 Besoin d'aide pour choisir ?</p>
+                        <p class="text-xs text-blue-800">Contactez votre gestionnaire via le chat pour une simulation personnalisée et gratuite.</p>
+                    </div>
+                </div>
+            `;
+            document.getElementById('notificationPanel').classList.remove('hidden');
+        });
+
+        // Bouton Carte - Afficher la carte bancaire dans le panneau de notifications
+        document.getElementById('cardBtn').addEventListener('click', () => {
+            const notificationContent = document.getElementById('notificationContent');
+            notificationContent.innerHTML = `
+                <div class="p-4 bg-purple-50 border-l-4 border-purple-500 rounded-xl shadow-lg">
+                    <p class="font-bold text-gray-800 mb-4 text-xl">Détails de ma carte</p>
+                    
+                    <!-- Carte Bancaire Visuelle -->
+                    <div class="bg-gradient-to-br from-blue-700 to-purple-800 rounded-xl p-6 text-white shadow-2xl transition hover:scale-[1.01] duration-300" style="width: 100%; aspect-ratio: 1.6 / 1; position: relative;">
+                        <div class="flex justify-between items-start mb-4">
+                            <div>
+                                <p class="text-xs opacity-75 font-semibold">BARCLAYS</p>
+                            </div>
+                            <div class="text-right">
+                                <!-- Puce -->
+                                <div class="w-10 h-7 bg-yellow-400 rounded-md mb-2 shadow-inner"></div>
+                            </div>
+                        </div>
+                        <div class="mb-6">
+                            <p class="text-2xl tracking-wider font-mono font-bold">4598 78** **** 6789</p>
+                        </div>
+                        <div class="flex justify-between items-end">
+                            <div>
+                                <p class="text-xs opacity-75">Titulaire</p>
+                                <p class="text-sm font-semibold">LACOMBE JACQUES</p>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-xs opacity-75">Expire 12/28</p>
+                                <!-- Logo Visa/Mastercard (Utilisation d'un placeholder simple pour ne pas charger d'URL externe) -->
+                                <p class="text-lg font-bold">VISA</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-6 space-y-3">
+                        <p class="text-sm text-gray-700 font-semibold">Carte Visa Premier • Plafond de retrait: 3000€</p>
+                        <button class="w-full bg-red-600 hover:bg-red-700 text-white py-3 rounded-lg font-semibold transition shadow-md">Faire opposition (Urgence)</button>
+                        <button class="w-full bg-gray-200 text-gray-800 py-3 rounded-lg font-semibold hover:bg-gray-300 transition shadow-md">Commander une nouvelle carte</button>
+                    </div>
+                </div>
+            `;
+            document.getElementById('notificationPanel').classList.remove('hidden');
+        });
+
+
+        // --- Gestion du Chat Client ---
+        if (chatButton) {
+            chatButton.addEventListener('click', () => {
+                chatWindow.classList.toggle('open');
+                if (chatWindow.classList.contains('open')) {
+                    renderMessages(document.getElementById('chatMessages'), 'client');
+                }
+            });
+        }
+
+        if (document.getElementById('closeChatBtn')) {
+            document.getElementById('closeChatBtn').addEventListener('click', () => {
+                chatWindow.classList.remove('open');
+            });
+        }
+
+        document.getElementById('chatForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const chatInput = document.getElementById('chatInput');
+            const text = chatInput.value.trim();
+            if (text) {
+                const msgs = loadMessagesFromStorage();
+                msgs.push({
+                    sender: 'client',
+                    text: text,
+                    timestamp: Date.now()
+                });
+                saveMessagesToStorage(msgs);
+                renderMessages(document.getElementById('chatMessages'), 'client');
+                chatInput.value = '';
+            }
+        });
+
+        // --- Gestion du Chat Gestionnaire ---
+        function loadManagerMessages() {
+            const managerMessagesContainer = document.getElementById('managerMessages');
+            renderMessages(managerMessagesContainer, 'manager');
+        }
+
+        document.getElementById('sendManagerReply').addEventListener('click', () => {
+            const replyTextarea = document.getElementById('managerReplyText');
+            const text = replyTextarea.value.trim();
+
+            if (text) {
+                const msgs = loadMessagesFromStorage();
+                msgs.push({
+                    sender: 'manager',
+                    text: text,
+                    timestamp: Date.now()
+                });
+                saveMessagesToStorage(msgs);
+                loadManagerMessages(); // Re-render manager dashboard messages
+                replyTextarea.value = '';
+            }
+        });
+
+    </script>
+ </body>
+</html>
